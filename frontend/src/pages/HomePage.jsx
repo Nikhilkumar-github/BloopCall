@@ -1,18 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+
 import {
-  getOutgoingFriendReqs,
-  getRecommendedUsers,
   getUserFriends,
+  getRecommendedUsers,
+  getOutgoingFriendReqs,
   sendFriendRequest,
 } from "../lib/api";
-import { Link } from "react-router";
-import { CheckCircleIcon, MapPinIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 
-import { capitialize } from "../lib/utils";
-
-import FriendCard, { getLanguageFlag } from "../components/FriendCard";
-import NoFriendsFound from "../components/NoFriendsFound";
+import FriendCard from "../components/FriendCard";
 
 const HomePage = () => {
   const queryClient = useQueryClient();
@@ -24,147 +22,145 @@ const HomePage = () => {
   });
 
   const { data: recommendedUsers = [], isLoading: loadingUsers } = useQuery({
-    queryKey: ["users"],
+    queryKey: ["recommendedUsers"],
     queryFn: getRecommendedUsers,
   });
 
-  const { data: outgoingFriendReqs } = useQuery({
-    queryKey: ["outgoingFriendReqs"],
-    queryFn: getOutgoingFriendReqs,
+  useQuery({
+    queryKey: ["outgoingRequests"],
+    queryFn: async () => {
+      const data = await getOutgoingFriendReqs();
+      const ids = new Set(data.map((req) => req.recipient._id));
+      setOutgoingRequestsIds(ids);
+      return data;
+    },
   });
 
-  const { mutate: sendRequestMutation, isPending } = useMutation({
+  const { mutate: sendRequest, isPending } = useMutation({
     mutationFn: sendFriendRequest,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["outgoingFriendReqs"] }),
+    onSuccess: () => {
+      toast.success("Friend request sent");
+      queryClient.invalidateQueries({ queryKey: ["recommendedUsers"] });
+      queryClient.invalidateQueries({ queryKey: ["outgoingRequests"] });
+    },
+    onError: (error) => {
+      toast.error(error?.response?.data?.message || "Error sending request");
+    },
   });
-
-  useEffect(() => {
-    const outgoingIds = new Set();
-    if (outgoingFriendReqs && outgoingFriendReqs.length > 0) {
-      outgoingFriendReqs.forEach((req) => {
-        outgoingIds.add(req.recipient._id);
-      });
-      setOutgoingRequestsIds(outgoingIds);
-    }
-  }, [outgoingFriendReqs]);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto space-y-10">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Your Friends</h2>
-          <Link to="/notifications" className="btn btn-outline btn-sm">
-            <UsersIcon className="mr-2 size-4" />
-            Friend Requests
-          </Link>
-        </div>
+    <div className="p-6 space-y-8">
 
-        {loadingFriends ? (
-          <div className="flex justify-center py-12">
-            <span className="loading loading-spinner loading-lg" />
-          </div>
-        ) : friends.length === 0 ? (
-          <NoFriendsFound />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {friends.map((friend) => (
-              <FriendCard key={friend._id} friend={friend} />
-            ))}
-          </div>
-        )}
+      {/* ===== HEADER ===== */}
+      <div className="flex justify-between items-center">
+        <h1 className="text-3xl font-bold">Your Friends</h1>
 
-        <section>
-          <div className="mb-6 sm:mb-8">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Meet New Learners</h2>
-                <p className="opacity-70">
-                  Discover perfect language exchange partners based on your profile
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {loadingUsers ? (
-            <div className="flex justify-center py-12">
-              <span className="loading loading-spinner loading-lg" />
-            </div>
-          ) : recommendedUsers.length === 0 ? (
-            <div className="card bg-base-200 p-6 text-center">
-              <h3 className="font-semibold text-lg mb-2">No recommendations available</h3>
-              <p className="text-base-content opacity-70">
-                Check back later for new language partners!
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {recommendedUsers.map((user) => {
-                const hasRequestBeenSent = outgoingRequestsIds.has(user._id);
-
-                return (
-                  <div
-                    key={user._id}
-                    className="card bg-base-200 hover:shadow-lg transition-all duration-300"
-                  >
-                    <div className="card-body p-5 space-y-4">
-                      <div className="flex items-center gap-3">
-                        <div className="avatar size-16 rounded-full">
-                          <img src={user.profilePic} alt={user.fullName} />
-                        </div>
-
-                        <div>
-                          <h3 className="font-semibold text-lg">{user.fullName}</h3>
-                          {user.location && (
-                            <div className="flex items-center text-xs opacity-70 mt-1">
-                              <MapPinIcon className="size-3 mr-1" />
-                              {user.location}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Languages with flags */}
-                      <div className="flex flex-wrap gap-1.5">
-                        <span className="badge badge-secondary">
-                          {getLanguageFlag(user.nativeLanguage)}
-                          Native: {capitialize(user.nativeLanguage)}
-                        </span>
-                        <span className="badge badge-outline">
-                          {getLanguageFlag(user.learningLanguage)}
-                          Learning: {capitialize(user.learningLanguage)}
-                        </span>
-                      </div>
-
-                      {user.bio && <p className="text-sm opacity-70">{user.bio}</p>}
-
-                      {/* Action button */}
-                      <button
-                        className={`btn w-full mt-2 ${
-                          hasRequestBeenSent ? "btn-disabled" : "btn-primary"
-                        } `}
-                        onClick={() => sendRequestMutation(user._id)}
-                        disabled={hasRequestBeenSent || isPending}
-                      >
-                        {hasRequestBeenSent ? (
-                          <>
-                            <CheckCircleIcon className="size-4 mr-2" />
-                            Request Sent
-                          </>
-                        ) : (
-                          <>
-                            <UserPlusIcon className="size-4 mr-2" />
-                            Send Friend Request
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+        <Link to="/notifications" className="btn btn-outline btn-sm">
+          Notifications
+        </Link>
       </div>
+
+      {/* ===== FRIENDS ===== */}
+      {loadingFriends ? (
+        <div className="flex justify-center py-10">
+          <span className="loading loading-spinner loading-lg" />
+        </div>
+      ) : friends.length === 0 ? (
+        <p className="text-gray-400">No friends yet</p>
+      ) : (
+        <div className="flex flex-col gap-4 max-w-md">
+          {friends.map((friend) => (
+            <FriendCard key={friend._id} friend={friend} />
+          ))}
+        </div>
+      )}
+
+      {/* ===== NEW USERS TITLE ===== */}
+      <div>
+        <h2 className="text-2xl font-bold mt-6">
+          Meet New Learners
+        </h2>
+
+        <p className="text-gray-400 mb-4">
+          Discover perfect language exchange partners
+        </p>
+      </div>
+
+      {/* ===== RECOMMENDED USERS ===== */}
+      {loadingUsers ? (
+        <div className="flex justify-center py-10">
+          <span className="loading loading-spinner loading-lg" />
+        </div>
+      ) : recommendedUsers.length === 0 ? (
+        <p>Check back later for new language partners!</p>
+      ) : (
+        <div className="flex flex-col gap-6 max-w-md">
+
+          {recommendedUsers.map((user) => {
+            const hasRequestBeenSent = outgoingRequestsIds.has(user._id);
+
+            return (
+              <div
+                key={user._id}
+                className="card bg-base-200 shadow-md hover:shadow-xl transition"
+              >
+                <div className="card-body space-y-4">
+
+                  {/* PROFILE */}
+                  <div className="flex items-center gap-3">
+
+                    <div className="avatar">
+                      <div className="w-16 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
+                        <img
+                          src={`https://api.dicebear.com/7.x/adventurer/png?seed=${user.fullName}`}
+                          alt={user.fullName}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="font-semibold text-lg">
+                        {user.fullName}
+                      </h3>
+                      <p className="text-xs opacity-70">
+                        {user.location || "Unknown"}
+                      </p>
+                    </div>
+
+                  </div>
+
+                  {/* LANGUAGES */}
+                  <div className="flex flex-wrap gap-2">
+                    <span className="badge badge-secondary">
+                      Native: {user.nativeLanguage}
+                    </span>
+
+                    <span className="badge badge-outline">
+                      Learning: {user.learningLanguage}
+                    </span>
+                  </div>
+
+                  {/* BUTTON */}
+                  <button
+                    onClick={() => sendRequest(user._id)}
+                    disabled={hasRequestBeenSent || isPending}
+                    className="btn btn-success w-full"
+                  >
+                    {hasRequestBeenSent
+                      ? "Request Sent"
+                      : isPending
+                      ? "Sending..."
+                      : "Send Friend Request"}
+                  </button>
+
+                </div>
+              </div>
+            );
+          })}
+
+        </div>
+      )}
+
     </div>
   );
 };

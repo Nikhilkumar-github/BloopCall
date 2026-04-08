@@ -1,110 +1,160 @@
-import { Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import HomePage from "./pages/HomePage.jsx";
-import SignUpPage from "./pages/SignUpPage.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
-import NotificationsPage from "./pages/NotificationsPage.jsx";
-import CallPage from "./pages/CallPage.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
-import OnboardingPage from "./pages/OnboardingPage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import SignUpPage from "./pages/SignUpPage.jsx";
+import Onboarding from "./pages/Onboarding.jsx";
+import NotificationPage from "./pages/NotificationPage.jsx";
+import CallPage from "./pages/CallPage.jsx";
+import Layout from "./components/Layout.jsx"; // ✅ ADD THIS
 
 import { Toaster } from "react-hot-toast";
-
-import PageLoader from "./components/PageLoader.jsx";
-import useAuthUser from "./hooks/useAuthUser.js";
-import Layout from "./components/Layout.jsx";
-import { useThemeStore } from "./store/useThemeStore.js";
+import { useQuery } from "@tanstack/react-query";
+import { axiosInstance } from "./lib/axios.js";
 
 const App = () => {
-  const { isLoading, authUser } = useAuthUser();
-  const { theme } = useThemeStore();
+  const { data: authData, isLoading } = useQuery({
+    queryKey: ["authUser"],
+    queryFn: async () => {
+      const res = await axiosInstance.get("/auth/me");
+      return res.data;
+    },
+    retry: false,
+  });
 
-  const isAuthenticated = Boolean(authUser);
-  const isOnboarded = authUser?.isOnboarded;
+  const authUser = authData?.user;
 
-  if (isLoading) return <PageLoader />;
+  // 🔥 LOADER
+  if (isLoading) {
+    return (
+      <div className="h-screen flex items-center justify-center text-white">
+        Loading...
+      </div>
+    );
+  }
 
   return (
-    <div className="h-screen" data-theme={theme}>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            isAuthenticated && isOnboarded ? (
-              <Layout showSidebar={true}>
-                <HomePage />
-              </Layout>
-            ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
-            )
-          }
-        />
-        <Route
-          path="/signup"
-          element={
-            !isAuthenticated ? <SignUpPage /> : <Navigate to={isOnboarded ? "/" : "/onboarding"} />
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            !isAuthenticated ? <LoginPage /> : <Navigate to={isOnboarded ? "/" : "/onboarding"} />
-          }
-        />
-        <Route
-          path="/notifications"
-          element={
-            isAuthenticated && isOnboarded ? (
-              <Layout showSidebar={true}>
-                <NotificationsPage />
-              </Layout>
-            ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
-            )
-          }
-        />
-        <Route
-          path="/call/:id"
-          element={
-            isAuthenticated && isOnboarded ? (
-              <CallPage />
-            ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
-            )
-          }
-        />
+    <BrowserRouter>
+      <div className="h-screen" data-theme="night">
+        <Toaster position="top-center" />
 
-        <Route
-          path="/chat/:id"
-          element={
-            isAuthenticated && isOnboarded ? (
-              <Layout showSidebar={false}>
-                <ChatPage />
-              </Layout>
-            ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
-            )
-          }
-        />
+        <Routes>
 
-        <Route
-          path="/onboarding"
-          element={
-            isAuthenticated ? (
-              !isOnboarded ? (
-                <OnboardingPage />
+          {/* 🔥 PROTECTED WITH LAYOUT */}
+          <Route
+            path="/"
+            element={
+              authUser ? (
+                authUser.isOnboarded ? (
+                  <Layout showSidebar={true}>
+                    <HomePage />
+                  </Layout>
+                ) : (
+                  <Navigate to="/onboarding" />
+                )
               ) : (
-                <Navigate to="/" />
+                <Navigate to="/login" />
               )
-            ) : (
-              <Navigate to="/login" />
-            )
-          }
-        />
-      </Routes>
+            }
+          />
 
-      <Toaster />
-    </div>
+          {/* CHAT */}
+          <Route
+            path="/chat/:id"
+            element={
+              authUser ? (
+                authUser.isOnboarded ? (
+                  <Layout showSidebar={true}>
+                    <ChatPage />
+                  </Layout>
+                ) : (
+                  <Navigate to="/onboarding" />
+                )
+              ) : (
+                <Navigate to="/login" />
+              )
+            }
+          />
+
+          {/* CALL (NO SIDEBAR) */}
+          <Route
+            path="/call/:id"
+            element={
+              authUser ? (
+                authUser.isOnboarded ? (
+                  <CallPage />
+                ) : (
+                  <Navigate to="/onboarding" />
+                )
+              ) : (
+                <Navigate to="/login" />
+              )
+            }
+          />
+
+          {/* NOTIFICATIONS */}
+          <Route
+            path="/notifications"
+            element={
+              authUser ? (
+                authUser.isOnboarded ? (
+                  <Layout showSidebar={true}>
+                    <NotificationPage />
+                  </Layout>
+                ) : (
+                  <Navigate to="/onboarding" />
+                )
+              ) : (
+                <Navigate to="/login" />
+              )
+            }
+          />
+
+          {/* SIGNUP */}
+          <Route
+            path="/signup"
+            element={
+              !authUser ? (
+                <SignUpPage />
+              ) : (
+                <Navigate to={authUser.isOnboarded ? "/" : "/onboarding"} />
+              )
+            }
+          />
+
+          {/* LOGIN */}
+          <Route
+            path="/login"
+            element={
+              !authUser ? (
+                <LoginPage />
+              ) : (
+                <Navigate to={authUser.isOnboarded ? "/" : "/onboarding"} />
+              )
+            }
+          />
+
+          {/* ONBOARDING */}
+          <Route
+            path="/onboarding"
+            element={
+              authUser ? (
+                authUser.isOnboarded ? (
+                  <Navigate to="/" />
+                ) : (
+                  <Onboarding />
+                )
+              ) : (
+                <Navigate to="/login" />
+              )
+            }
+          />
+
+        </Routes>
+      </div>
+    </BrowserRouter>
   );
 };
+
 export default App;

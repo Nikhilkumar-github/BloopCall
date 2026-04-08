@@ -1,169 +1,182 @@
 import { useState } from "react";
-import { ShipWheelIcon } from "lucide-react";
-import { Link } from "react-router";
-
-import useSignUp from "../hooks/useSignUp";
+import { Link } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { axiosInstance } from "../lib/axios";
 
 const SignUpPage = () => {
+
   const [signupData, setSignupData] = useState({
     fullName: "",
     email: "",
     password: "",
   });
 
-  // This is how we did it at first, without using our custom hook
-  // const queryClient = useQueryClient();
-  // const {
-  //   mutate: signupMutation,
-  //   isPending,
-  //   error,
-  // } = useMutation({
-  //   mutationFn: signup,
-  //   onSuccess: () => queryClient.invalidateQueries({ queryKey: ["authUser"] }),
-  // });
+  const queryClient = useQueryClient();
 
-  // This is how we did it using our custom hook - optimized version
-  const { isPending, error, signupMutation } = useSignUp();
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: async () => {
+      const response = await axiosInstance.post("/auth/signup", signupData);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["authUser"] });
+    },
+  });
 
-  const handleSignup = (e) => {
+  const handleChange = (e) => {
+    setSignupData({
+      ...signupData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSignUp = (e) => {
     e.preventDefault();
-    signupMutation(signupData);
+    mutate();
   };
 
   return (
-    <div
-      className="h-screen flex items-center justify-center p-4 sm:p-6 md:p-8"
-      data-theme="forest"
-    >
-      <div className="border border-primary/25 flex flex-col lg:flex-row w-full max-w-5xl mx-auto bg-base-100 rounded-xl shadow-lg overflow-hidden">
-        {/* SIGNUP FORM - LEFT SIDE */}
-        <div className="w-full lg:w-1/2 p-4 sm:p-8 flex flex-col">
-          {/* LOGO */}
-          <div className="mb-4 flex items-center justify-start gap-2">
-            <ShipWheelIcon className="size-9 text-primary" />
-            <span className="text-3xl font-bold font-mono bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary tracking-wider">
-              Streamify
+    <div className="min-h-screen flex items-center justify-center bg-[#140c18] p-4">
+
+      <div className="flex w-full max-w-6xl bg-[#1c1320] rounded-xl overflow-hidden shadow-xl border border-purple-500/30">
+
+        {/* LEFT SIDE FORM */}
+        <div className="w-full lg:w-1/2 p-8 text-white">
+
+          {/* Logo */}
+          <div className="flex items-center gap-2 mb-6">
+            <span className="text-3xl">🫧</span>
+            <span className="text-2xl font-bold text-cyan-400">
+              BloopCall
             </span>
           </div>
 
-          {/* ERROR MESSAGE IF ANY */}
-          {error && (
-            <div className="alert alert-error mb-4">
-              <span>{error.response.data.message}</span>
-            </div>
-          )}
+          <h2 className="text-xl font-semibold mb-1">
+            Create an Account
+          </h2>
 
-          <div className="w-full">
-            <form onSubmit={handleSignup}>
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-xl font-semibold">Create an Account</h2>
-                  <p className="text-sm opacity-70">
-                    Join Streamify and start your language learning adventure!
-                  </p>
-                </div>
+          <p className="text-sm text-gray-400 mb-6">
+            Join LangConnect and start your language learning journey.
+          </p>
 
-                <div className="space-y-3">
-                  {/* FULLNAME */}
-                  <div className="form-control w-full">
-                    <label className="label">
-                      <span className="label-text">Full Name</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="John Doe"
-                      className="input input-bordered w-full"
-                      value={signupData.fullName}
-                      onChange={(e) => setSignupData({ ...signupData, fullName: e.target.value })}
-                      required
-                    />
-                  </div>
-                  {/* EMAIL */}
-                  <div className="form-control w-full">
-                    <label className="label">
-                      <span className="label-text">Email</span>
-                    </label>
-                    <input
-                      type="email"
-                      placeholder="john@gmail.com"
-                      className="input input-bordered w-full"
-                      value={signupData.email}
-                      onChange={(e) => setSignupData({ ...signupData, email: e.target.value })}
-                      required
-                    />
-                  </div>
-                  {/* PASSWORD */}
-                  <div className="form-control w-full">
-                    <label className="label">
-                      <span className="label-text">Password</span>
-                    </label>
-                    <input
-                      type="password"
-                      placeholder="********"
-                      className="input input-bordered w-full"
-                      value={signupData.password}
-                      onChange={(e) => setSignupData({ ...signupData, password: e.target.value })}
-                      required
-                    />
-                    <p className="text-xs opacity-70 mt-1">
-                      Password must be at least 6 characters long
-                    </p>
-                  </div>
+          <form onSubmit={handleSignUp} className="space-y-4">
 
-                  <div className="form-control">
-                    <label className="label cursor-pointer justify-start gap-2">
-                      <input type="checkbox" className="checkbox checkbox-sm" required />
-                      <span className="text-xs leading-tight">
-                        I agree to the{" "}
-                        <span className="text-primary hover:underline">terms of service</span> and{" "}
-                        <span className="text-primary hover:underline">privacy policy</span>
-                      </span>
-                    </label>
-                  </div>
-                </div>
+            {/* FULL NAME */}
+            <div>
+              <label className="text-sm text-gray-300">Full Name</label>
 
-                <button className="btn btn-primary w-full" type="submit">
-                  {isPending ? (
-                    <>
-                      <span className="loading loading-spinner loading-xs"></span>
-                      Loading...
-                    </>
-                  ) : (
-                    "Create Account"
-                  )}
-                </button>
-
-                <div className="text-center mt-4">
-                  <p className="text-sm">
-                    Already have an account?{" "}
-                    <Link to="/login" className="text-primary hover:underline">
-                      Sign in
-                    </Link>
-                  </p>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        {/* SIGNUP FORM - RIGHT SIDE */}
-        <div className="hidden lg:flex w-full lg:w-1/2 bg-primary/10 items-center justify-center">
-          <div className="max-w-md p-8">
-            {/* Illustration */}
-            <div className="relative aspect-square max-w-sm mx-auto">
-              <img src="/i.png" alt="Language connection illustration" className="w-full h-full" />
+              <input
+                type="text"
+                name="fullName"
+                value={signupData.fullName}
+                onChange={handleChange}
+                placeholder="John Doe"
+                className="input input-bordered w-full bg-[#24182a] border-[#3a2742]"
+              />
             </div>
 
-            <div className="text-center space-y-3 mt-6">
-              <h2 className="text-xl font-semibold">Connect with language partners worldwide</h2>
-              <p className="opacity-70">
-                Practice conversations, make friends, and improve your language skills together
+            {/* EMAIL */}
+            <div>
+              <label className="text-sm text-gray-300">Email</label>
+
+              <input
+                type="email"
+                name="email"
+                value={signupData.email}
+                onChange={handleChange}
+                placeholder="hello@example.com"
+                className="input input-bordered w-full bg-[#24182a] border-[#3a2742]"
+              />
+            </div>
+
+            {/* PASSWORD */}
+            <div>
+              <label className="text-sm text-gray-300">Password</label>
+
+              <input
+                type="password"
+                name="password"
+                value={signupData.password}
+                onChange={handleChange}
+                placeholder="********"
+                className="input input-bordered w-full bg-[#24182a] border-[#3a2742]"
+              />
+
+              <p className="text-xs text-gray-500 mt-1">
+                Password must be at least 6 characters long
               </p>
             </div>
-          </div>
+
+            {/* TERMS */}
+            <div className="flex items-center gap-2 text-sm text-gray-400">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm checkbox-secondary"
+              />
+
+              <span>
+                I agree to the{" "}
+                <span className="text-purple-400">terms of service</span> and{" "}
+                <span className="text-purple-400">privacy policy</span>
+              </span>
+            </div>
+
+            {/* BUTTON */}
+            <button
+              type="submit"
+              disabled={isPending}
+              className="btn w-full bg-purple-500 border-none hover:bg-purple-600 text-white font-semibold"
+            >
+              {isPending ? "Creating..." : "Create Account"}
+            </button>
+
+            {/* ERROR MESSAGE */}
+            {error && (
+              <p className="text-red-400 text-sm">{error.message}</p>
+            )}
+
+            {/* LOGIN LINK */}
+            <p className="text-center text-sm text-gray-400">
+              Already have an account?{" "}
+              <Link
+                to="/login"
+                className="text-purple-400 hover:underline"
+              >
+                Sign in
+              </Link>
+            </p>
+
+          </form>
         </div>
+
+        {/* RIGHT SIDE IMAGE */}
+        <div className="hidden lg:flex w-1/2 bg-gradient-to-br from-purple-900 to-purple-700 items-center justify-center p-10 text-center text-white">
+
+          <div>
+
+            <img
+              src="/Chatting-rafiki.png"
+              alt="Language connection"
+              className="w-80 mx-auto mb-6"
+            />
+
+            <h3 className="text-lg font-semibold mb-2">
+              Connect with language partners worldwide
+            </h3>
+
+            <p className="text-sm opacity-80">
+              Practice conversations, make friends, and improve
+              your language skills together.
+            </p>
+
+          </div>
+
+        </div>
+
       </div>
+
     </div>
+
   );
 };
 
